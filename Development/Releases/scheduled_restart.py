@@ -13,6 +13,8 @@ Safety:
   scheduled build was never published / saved), it does not restart
 - restarts at most once across all runners: the marker is a DataStore entry in the game (ScheduledRelease /
   christmas2026), written after a successful restart and checked before
+- renames the game to TITLE (the root place's name is the game's title) just before the restart, only when the place
+  check passed; idempotent, so a later runner retries it if it failed (2026-12-07, Allen: "Yes, add title")
 - the API key comes from the ROBLOX_API_KEY environment variable (a GitHub secret in the cloud) and is never printed
 
   python -I scheduled_restart.py            # the real run
@@ -28,6 +30,7 @@ PLACE = "93453899201090"
 LIVE_AT = 1797022800       # Fri 2026-12-11 21:00 UTC (4 PM EST) = Shared.ChristmasRelease.LIVE_AT = Shared.Christmas.STARTS
 WINDOW = 6 * 3600
 MARK_STORE, MARK_KEY = "ScheduledRelease", "christmas2026"
+TITLE = "[🎄CHRISTMAS] Create Swords!"   # was "[UPD3] Create Swords!"
 if "--test" in sys.argv:  # test copy (2026-12-07, Allen: "how do we test that this works, but not on our live game")
     UNIVERSE, PLACE = "10771581195", "134592579197772"
     LIVE_AT = int(sys.argv[sys.argv.index("--test") + 1])
@@ -118,11 +121,30 @@ def place_is_scheduled():
     return None
 
 
+def ensure_title():
+    """Rename the root place (= the game's title) to TITLE. True when it has that title afterwards."""
+    path = f"/cloud/v2/universes/{UNIVERSE}/places/{PLACE}"
+    for attempt in range(4):
+        st, r = call("GET", path)
+        if st == 200 and r.get("displayName") == TITLE:
+            log("title: already set")
+            return True
+        st, r = call("PATCH", path + "?updateMask=displayName", {"displayName": TITLE})
+        log(f"title: rename HTTP {st} {r.get('error', '')[:200]}")
+        if st == 200:
+            return True
+        time.sleep(20 * (attempt + 1))  # 409 = the place is open in Team Create; wait it out a little
+    log("title: NOT renamed; set it by hand on the Creator Dashboard")
+    return False
+
+
 def main():
     if "--check" in sys.argv:
         ok = place_is_scheduled()
         done = already_restarted()
-        log(f"check only: scheduled build in place = {ok}, restarted already = {done}")
+        st, r = call("GET", f"/cloud/v2/universes/{UNIVERSE}/places/{PLACE}")
+        log(f"check only: scheduled build in place = {ok}, restarted already = {done}, "
+            f"title now = {r.get('displayName')!a} (will be {TITLE!a})")
         return 0 if done is not None and ok is not None else 1
     now = time.time()
     if now < LIVE_AT + 30:
@@ -137,6 +159,7 @@ def main():
         return 0
     done = already_restarted()
     if done is True:
+        ensure_title()  # the runner that restarted already checked the place
         return 0
     if done is None:
         log("NOT restarting: can't read the marker, so another runner may have restarted already")
@@ -145,6 +168,7 @@ def main():
     if ok is not True:
         log(f"NOT restarting: the place's ChristmasRelease isn't the scheduled build (check = {ok})")
         return 1
+    ensure_title()
     for attempt in range(5):
         st, r = call("POST", f"/cloud/v2/universes/{UNIVERSE}:restartServers",
                      {"closeAllVersions": True, "bleedOffServers": False})
