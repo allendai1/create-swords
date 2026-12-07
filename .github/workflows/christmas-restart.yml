@@ -1,0 +1,50 @@
+# Christmas go-live restart (2026-12-07, Allen: "can this not happen through the cloud?").
+# At 21:05 UTC on 2026-12-11 (4:05 PM EST) restarts every Create Swords! server so all players land in servers started
+# after Shared.ChristmasRelease.LIVE_AT (Christmas on). The script checks the place has the scheduled build first,
+# restarts at most once (DataStore marker), and does nothing outside 6 h after go-live.
+# "Run workflow" by hand with mode = check to test the key and the place check (never restarts).
+# Needs the repository secret ROBLOX_API_KEY. Delete this file after Christmas goes live.
+name: Christmas go-live restart
+
+on:
+  schedule:
+    - cron: "5 21 11 12 *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check (live game, read only), test (restart the private test copy 'create swords'), or run (the real restart, only inside the go-live window)"
+        default: check
+        type: choice
+        options: [check, test, run]
+      test_live_at:
+        description: "test mode only: the test build's LIVE_AT (unix seconds)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Development/Releases/scheduled_restart.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restart servers
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          RUNNER: github
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "check" ]; then
+            python -I Development/Releases/scheduled_restart.py --check
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "test" ]; then
+            python -I Development/Releases/scheduled_restart.py --test "${{ inputs.test_live_at }}"
+          else
+            python -I Development/Releases/scheduled_restart.py
+          fi
