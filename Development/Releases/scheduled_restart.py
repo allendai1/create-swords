@@ -30,7 +30,7 @@ PLACE = "93453899201090"
 LIVE_AT = 1797022800       # Fri 2026-12-11 21:00 UTC (4 PM EST) = Shared.ChristmasRelease.LIVE_AT = Shared.Christmas.STARTS
 WINDOW = 6 * 3600
 MARK_STORE, MARK_KEY = "ScheduledRelease", "christmas2026"
-TITLE = "[🎄CHRISTMAS] Create Swords!"   # was "[UPD3] Create Swords!"
+TITLE = "[🎄XMAS] Create Swords!"   # was "[UPD3] Create Swords!"
 if "--test" in sys.argv:  # test copy (2026-12-07, Allen: "how do we test that this works, but not on our live game")
     UNIVERSE, PLACE = "10771581195", "134592579197772"
     LIVE_AT = int(sys.argv[sys.argv.index("--test") + 1])
