@@ -8,7 +8,10 @@ name: Christmas go-live restart
 
 on:
   schedule:
-    - cron: "5 21 11 12 *"
+    # Two shots (final audit 2026-12-07): GitHub schedules run late or get skipped. The script waits up to 1 h when
+    # early and restarts at most once (DataStore marker), so the first starts before go-live and the second backs it up.
+    - cron: "35 20 11 12 *"
+    - cron: "20 21 11 12 *"
   workflow_dispatch:
     inputs:
       mode:
